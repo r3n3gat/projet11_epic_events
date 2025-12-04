@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    working_dir: /app
+    env_file:
+      - .env
+    environment:
+      ENV: "development"
+      # Valeurs par défaut si .env absent
+      JWT_SECRET: ${JWT_SECRET:-CHANGE_ME_PLEASE}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./dev.db}
+    volumes:
+      - ./:/app
+    ports:
+      - "8000:8000"
+    command: bash -lc "alembic upgrade head && uvicorn epic_events.app:app --host 0.0.0.0 --port 8000 --reload"
+    restart: unless-stopped

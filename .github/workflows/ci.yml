@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [ "**" ]
+  pull_request:
+    branches: [ "**" ]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12"]  # tu peux ajouter "3.11" si tu veux un matrix
+
+    env:
+      # DB éphémère CI (locale au job)
+      DATABASE_URL: "sqlite:///./ci.db"
+      # Empêche l'interactif (click) de bloquer
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # si tu as un requirements-dev.txt, ajoute-le ici
+
+      - name: Show versions
+        run: |
+          python -c "import sys; print(sys.version)"
+          python -c "import sqlalchemy, alembic; print('SQLAlchemy', sqlalchemy.__version__, 'Alembic', alembic.__version__)"
+
+      - name: Lint (black --check)
+        run: |
+          python -m pip install black
+          black --check .
+
+      - name: Lint (flake8)
+        run: |
+          python -m pip install flake8
+          flake8
+
+      - name: Migrate DB (Alembic)
+        run: |
+          alembic upgrade head
+
+      - name: Smoke CLI
+        run: |
+          python -m epic_events --help
+          python -m epic_events check
+
+      - name: Tests
+        run: |
+          pytest -q
